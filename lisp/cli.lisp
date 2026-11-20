@@ -6,83 +6,80 @@
 (defvar *session-history* nil
   "当前 CLI 会话的消息历史（使用 defvar 以在热重载时保留对话上下文）。")
 
+(defvar *cli-sexp-max-lines* 200
+  "多行 S-表达式续读的最大行数：括号永不闭合或用户误闭合时，避免输入层无限等待下一行。")
+
 (defvar *session-total-tokens* 0
   "当前 CLI 会话累计消耗的总 token 数。")
 
 (defparameter *banner-lain-grid*
-  '("............................"
-    ".......dddddddddddddd......."
-    ".....ddHHHHHHHHHHHHHHdd....."
-    "....dHHHhhhhmHHmhhhhHHHd...."
-    "...dHHhhHHHHmHHmHHHHhhHHd..."
-    "..dHHHHHHHHmHHHHmHHHHHHHHd.."
-    "..dHHHHdHHmHHmHHmHHdHHHHHd.."
-    ".dHHHHdSHHmSSmSHHmSHdHHHHHd."
-    ".dHHHmSSHHSSSmSHHSSHHmHHHHd."
-    "..dHHmSSmsSSSsSmsSSsmSHHHd.."
-    "..dHHmSSSSSsSSsSsSSSSSHHHd.."
-    "..dHHHdSeeesSSSSseeeSdHHHd.."
-    "..dHHHmSSSSSSSSSSSSSSmHHHd.."
-    "..dHHHmSEEEESSSSEEEESmXHHHXd"
-    "..dHmHHSIIwISSSSIIwISHHXHXHd"
-    "...dHmHSwiiISSSSwiiISHHHXHHd"
-    "...dHmHSSSSSSSSSSSSSSmHXHXHd"
-    "....dmHssSSSSSSSSSSssHXHHHXd"
-    "....d.d.sssSSSSSSsssdmHHmHd."
-    "........dddssssssddd.dHHmHd."
-    "...........ddNssNdd...dHHd.."
-    ".........ddNNNNNNNNdd.dHHd.."
-    "........dNNNNNNNNNNNNddHmd.."
-    ".......dNNNNNNNNNNNNNNd.d..."
-    "......dNNNNNNNNNNNNNNNd.d..."
-    "............................")
-  "《玲音》(Iwakura Lain) 26x28 像素头像：参差碎刘海 + 分缕短发 + 半垂忧郁眼眸 + 醒目金黄 X 发卡与右侧垂肩单束长发。")
+  '(".............................s.............sBcc................."
+    ".........................c.BBBBLBBs...sB..HHcs.................."
+    "........................HBs.s.ssscc..BHccHBss..................."
+    "......................cHHBBcc......cHccHBLss...................."
+    ".....................HHHBBLss.....s.HHHBBcsss..................."
+    "....................sHHBBLsccc..sscHHBBBBLcs...................."
+    "...................sHHBBBBBBLLcBHHHBBBBBBLcs.sHL................"
+    "...........sc......HHHBBBBBBBBBBBBBBBBBBBBBBBHBBLs.............."
+    "...........L......sHHBBBBBBBBBBBBBBBBBBBBBBBLLcscLLs............"
+    "..........Bc......cHHBBBBBBBBBBBBBBBBBBBBBBBLsscccBBL..........."
+    "........sBL.......sHHBBBBBLcccLcBBBBBBBBBBBBLcsc..ccLLss........"
+    ".....BHBBss........BHBBBBLcsc.cHBBBBBBBBBBBLLcss.....cLc........"
+    "...BBLccc...........HHBBBBLLcHHHBBBBBBBBBLLscLs.......scc......."
+    ".LLs................HHBBBLLLBBBBBBBBBBBBBBBLBBLLc..s..sc........"
+    "sss..................HBBLLscBBBBBBBBBBBBBBBBBBBLBBBBcc.........."
+    ".....................cHBBBBLcBBBBBBBBBBBBBBBBBBBBBcss..........."
+    "......................BBBBBBBBBBBBBBBBBBBBBBBBBBLsss............"
+    "....cHHHcs.............LBBBBBBBBBBBBBBBBBBBBBBLcss.............."
+    ".sHHHHBBBBLc.............ssLLLLLLLBBBBBBBBLLLcssc.............s."
+    "BBBLLLLLLLcs.................cccscccccccccssssc...........sc.BBs"
+    "sssc.csssssss........s................ssscccs.....sHHHHHHHHHBBLs"
+    ".....................sBBBBs..cccccHHHHHBBLcsc...sHHHHBBBBBBBBLss"
+    ".......................cBBBHHHHHHHBBBLcsss...HHHHHBBBBBBBBBBBcss"
+    ".........................sBBBBBBBBLcssss...BHHHBBBBBBBBBBBBBLsss"
+    "...........................sLLcccccscccccHHHHBBBBBBBBBBBBBBLsss."
+    "..............................csccscLHHHBBBBBBBBBBBBBBBBBBLsss..")
+  "《玲音》(Iwakura Lain) 立体像素头像（64x26 亚像素，终端占 32x13 字符）：由 lain pixel pattern.jpg
+的 90x90 二值图纸截取肖像区 86x71，经高斯高度图 + 左上光源浮雕光照生成明暗，再按面积覆盖率下采样；
+覆盖率不足处用暗阶蓝作抗锯齿与阴影（眼窝、发缝），亮面用高光蓝，主体保持原图蓝 (65 90 208)。")
 
 (defparameter *banner-lain-palette*
   '((#\. nil               #\Space)
-    (#\d (38 16 18)        #\+)
-    (#\m (74 32 30)        #\+)
-    (#\H (114 54 46)       #\#)
-    (#\h (156 82 68)       #\#)
-    (#\S (242 228 226)     #\.)
-    (#\s (210 190 190)     #\:)
-    (#\e (86 44 44)        #\~)
-    (#\E (34 16 20)        #\=)
-    (#\I (24 12 16)        #\@)
-    (#\i (108 46 48)       #\o)
-    (#\w (255 255 255)     #\*)
-    (#\X (250 214 60)      #\X)
-    (#\N (36 42 62)        #\%))
-  "Lain 像素调色板：四阶分缕栗棕发色 + 冷白瓷肌 + 参差碎刘海 + 半垂暗红眼眸 + 亮金 X 发卡 + 深色毛衣领。")
+    (#\H (104 130 244)     #\@)
+    (#\B (65 90 208)       #\#)
+    (#\L (53 74 176)       #\#)
+    (#\c (41 57 140)       #\+)
+    (#\s (29 40 100)       #\.))
+  "Lain 立体调色板：以原图蓝 (65 90 208) 为主体，H 高光 / L c s 三阶阴影，与 DeepSeek 鲸鱼同风格。")
 
 (defparameter *banner-whale-grid*
-  '("............................"
-    "............................"
-    "............................"
-    "............................"
-    ".............ss....L........"
-    ".....scccccLBBc...sBs......."
-    "...cBBBBBBBBBB....sBBLs.sscB"
-    "..LBBBBBBBBBBBBc...BBBBBBBBL"
-    ".LBBBBBBBBBBBBBBc..LBBBBBBBs"
-    "sBBBBBBBBBBBBBBBBc..LBBBBBc."
-    "cBBBBBBBBBBBBBBBBBc..BBLcs.."
-    "LB...scBBBBBBBBBBBBLcBBc...."
-    "BB......cBBBBBLcsLBBBBBs...."
-    "BB........LBBBLL..BBBBB....."
-    "LBc........LBBBBs.cBBBL....."
-    "cBB.........BBBBBLBBBBc....."
-    "sBBs........sBBBBBBBBB......"
-    ".BBB.........cBBBBBBBs......"
-    ".sBBL....Lc...LBBBBBc......."
-    "..cBBBc..cBBc..LBBBLs......."
-    "...sBBBBLBBBBLs.cBBBBB......"
-    ".....LBBBBBBBBBBLscccs......"
-    "......scBBBBBBLs............"
-    "..........ss................"
-    "............................"
-    "............................")
-  "DeepSeek 官方蓝鲸图标 26x28 超采样抗锯齿像素画。")
+  '("........................................................"
+    "........................................................"
+    "........................................................"
+    "........................................................"
+    "..........................ssss.......sLLs..............."
+    "..........ssccccccccccLLBBBBcs......scBBcs.............."
+    "......scBBBBBBBBBBBBBBBBBBBLs.......scLBBBLLss..ssssccBB"
+    "....cBBBBBBBBBBBBBBBBBBBBBBBBBcs.....sLBBBBBBBBBBBBBBBLL"
+    "..cBBBBBBBBBBBBBBBBBBBBBBBBBBBBBcs....cBBBBBBBBBBBBBBLcs"
+    "scLBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBcs....cBBBBBBBBBBBcs.."
+    "ccBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBcs...sLBBBLLccss...."
+    "LLBLs.....ssccBBBBBBBBBBBBBBBBBBBBBBBBLLccBBBBcs........"
+    "BBBLs...........scBBBBBBBBBBLLccsscLBBBBBBBBBLcs........"
+    "BBBLs...............cBBBBBBBLLLcs..sLBBBBBBBBLs........."
+    "LLBBLs................cBBBBBBBBLcs..scBBBBBBBc.........."
+    "ccBBBLs................sLBBBBBBBBBLLBBBBBBBBcs.........."
+    "scLBBLcs................scLBBBBBBBBBBBBBBBBLs..........."
+    ".sLBBBBLs.................scBBBBBBBBBBBBBLcs............"
+    "..scLBBBBc.......scLcs......cBBBBBBBBBBBcs.............."
+    "....scBBBBBBcs....scBBBBcs....cBBBBBBBLLss.............."
+    "......scLBBBBBBBLLBBBBBBBBLLss..scBBBBBBBBBLs..........."
+    "..........cBBBBBBBBBBBBBBBBBBBBBLcssccccccss............"
+    "............ssccBBBBBBBBBBBBLLss........................"
+    "....................ssss................................"
+    "........................................................"
+    "........................................................")
+  "DeepSeek 官方蓝鲸图标 56x26 高清抗锯齿像素画：配合自适应双色 2x2 象限块渲染在终端仍占 28x13 字符。")
 
 (defparameter *banner-whale-palette*
   '((#\. nil               #\Space)
@@ -142,20 +139,171 @@
                          (first brgb) (second brgb) (third brgb)
                          (code-char #x2580) esc)))))))))
 
+(defparameter *banner-quadrant-chars*
+  (map 'vector #'code-char
+       '(#x0020 #x2597 #x2596 #x2584 #x259D #x2590 #x259E #x259F
+         #x2598 #x259A #x258C #x2599 #x2580 #x259C #x259B #x2588))
+  "2x2 象限块字符查找表（掩码 bit3=左上, bit2=右上, bit1=左下, bit0=右下）。")
+
+(defun banner-quadrant-char (mask)
+  "纯函数：将 2x2 象限位掩码（0..15）映射为对应 Unicode 象限块字符。"
+  (aref *banner-quadrant-chars* mask))
+
+(defun banner-rgb-dist2 (a b)
+  "纯函数：计算两个 RGB 三元组之间的欧氏距离平方。"
+  (+ (expt (- (first a) (first b)) 2)
+     (expt (- (second a) (second b)) 2)
+     (expt (- (third a) (third b)) 2)))
+
+(defun banner-quadrant-cell-colors (rgbs)
+  "纯函数：为 2x2 象限块（按左上/右上/左下/右下顺序的 4 个 RGB-or-NIL）自适应求解
+(values fg bg mask)，使单字符格内既支持单色+透明，也支持实心双色渐变。"
+  (let ((non-nil (remove nil rgbs)))
+    (cond
+      ((null non-nil)
+       (values nil nil 0))
+      ((< (length non-nil) 4)
+       (let ((fg (first (sort (remove-duplicates non-nil :test #'equal)
+                              (lambda (a b)
+                                (let ((ca (count a non-nil :test #'equal))
+                                      (cb (count b non-nil :test #'equal)))
+                                  (if (/= ca cb)
+                                      (> ca cb)
+                                      (> (reduce #'+ a) (reduce #'+ b))))))))
+             (mask 0))
+         (loop for rgb in rgbs
+               for bit in '(8 4 2 1)
+               when rgb do (incf mask bit))
+         (values fg nil mask)))
+      (t
+       (let ((uniq (sort (remove-duplicates rgbs :test #'equal)
+                         (lambda (a b)
+                           (let ((ca (count a rgbs :test #'equal))
+                                 (cb (count b rgbs :test #'equal)))
+                             (if (/= ca cb)
+                                 (> ca cb)
+                                 (> (reduce #'+ a) (reduce #'+ b))))))))
+         (if (= (length uniq) 1)
+             (values (first uniq) nil 15)
+             (let ((fg (first uniq))
+                   (bg (second uniq))
+                   (mask 0))
+               (loop for rgb in rgbs
+                     for bit in '(8 4 2 1)
+                     when (<= (banner-rgb-dist2 rgb fg)
+                              (banner-rgb-dist2 rgb bg))
+                     do (incf mask bit))
+               (values fg bg mask))))))))
+
+(defun banner-render-quadrant-pair (top-row bot-row palette)
+  "使用 Unicode 2x2 象限块字符 + 24-bit 色彩将上下两行（每 2 列×2 行→1 字符）合成为单行输出。
+横向分辨率翻倍而不增加终端占位宽度，同时支持透明背景与实心双色渐变。"
+  (let ((w (floor (min (length top-row) (length bot-row)) 2))
+        (color-on (ui-color-on-p))
+        (esc *ui-esc*))
+    (with-output-to-string (o)
+      (dotimes (i w)
+        (let* ((j (* 2 i))
+               (chars (list (char top-row j)
+                            (char top-row (1+ j))
+                            (char bot-row j)
+                            (char bot-row (1+ j))))
+               (rgbs (mapcar (lambda (ch) (banner-pixel-rgb ch palette)) chars)))
+          (multiple-value-bind (fg bg mask) (banner-quadrant-cell-colors rgbs)
+            (cond
+              ((zerop mask)
+               (write-char #\Space o))
+              ((not color-on)
+               (let ((ch (find-if (lambda (c) (banner-pixel-rgb c palette)) chars)))
+                 (write-char (if ch (banner-pixel-fallback ch palette) #\Space) o)))
+              ((null bg)
+               (format o "~A[38;2;~D;~D;~Dm~C~A[0m"
+                       esc (first fg) (second fg) (third fg)
+                       (banner-quadrant-char mask) esc))
+              (t
+               (format o "~A[38;2;~D;~D;~D;48;2;~D;~D;~Dm~C~A[0m"
+                       esc
+                       (first fg) (second fg) (third fg)
+                       (first bg) (second bg) (third bg)
+                       (banner-quadrant-char mask) esc)))))))))
+
+(defun banner-pixel-grid-valid-p (grid palette &key rows cols)
+  "纯函数：校验像素画网格与调色板契约（矩形且行数为偶数、所有网格字符均在调色板中定义、
+非空 RGB 均为 0..255 三元组），防止改图时漏行、漏列或未映射字符静默变透明。
+rows / cols 为 NIL 时只要求所有行等宽，传入时额外要求精确尺寸。"
+  (and (listp grid)
+       (consp grid)
+       (listp palette)
+       (stringp (first grid))
+       (evenp (length grid))
+       (or (null rows) (= (length grid) rows))
+       (let ((cols (or cols (length (first grid)))))
+         (every (lambda (row) (and (stringp row) (= (length row) cols))) grid))
+       (every (lambda (entry)
+                (and (consp entry)
+                     (characterp (first entry))
+                     (let ((rgb (second entry)))
+                       (or (null rgb)
+                           (and (listp rgb)
+                                (= (length rgb) 3)
+                                (every (lambda (v)
+                                         (and (integerp v) (<= 0 v 255)))
+                                       rgb))))))
+              palette)
+       (every (lambda (row)
+                (loop for ch across row
+                      always (assoc ch palette)))
+              grid)
+       t))
+
+(defun banner-grid-pad-rows (grid total)
+  "纯函数：在网格上下补透明行，使其垂直居中到 total 行（补行数保持偶数，半块配对不错位）。"
+  (let ((total (if (and (integerp total) (>= total 0)) total 0)))
+    (if (or (null grid) (not (stringp (first grid))))
+        (copy-list grid)
+        (let* ((w (length (first grid)))
+               (blank (make-string w :initial-element #\.))
+               (extra (max 0 (- total (length grid))))
+               (top (* 2 (floor extra 4)))
+               (bottom (- extra top)))
+          (append (make-list top :initial-element blank)
+                  grid
+                  (make-list bottom :initial-element blank))))))
+
+(defun banner-center-label (text width)
+  "纯函数：把标签文本按终端显示宽度居中到 width 列（不足时原样返回）。"
+  (let* ((dw (if (fboundp 'ui-display-columns) (ui-display-columns text) (length text)))
+         (left (max 0 (floor (- width dw) 2))))
+    (concatenate 'string (make-string left :initial-element #\Space) text
+                 (make-string (max 0 (- width dw left)) :initial-element #\Space))))
+
 (defun print-cli-pixel-art ()
-  "并排打印 Lain（经典黑白剪影肖像）与 DeepSeek（官方蓝鲸）的 26x28 半块高精度像素画。"
-  (loop for (l1 l2) on *banner-lain-grid* by #'cddr
-        for (w1 w2) on *banner-whale-grid* by #'cddr
-        when (and l1 l2 w1 w2)
-        do (format t "    ~A    ~A~%"
-                   (banner-render-halfblock-pair l1 l2 *banner-lain-palette*)
-                   (banner-render-halfblock-pair w1 w2 *banner-whale-palette*)))
-  (format t "       ~A                ~A~%"
-          (ui-colorize "1;37" "IWAKURA LAIN · 岩仓玲音")
-          (ui-colorize "1;34" "DEEPSEEK · 深度求索")))
+  "并排打印 Lain（64x26 立体光照肖像，占 32 列）与 DeepSeek（56x26 渐变蓝鲸，占 28 列）。
+两幅图均使用 2x2 象限块渲染、同为 13 行高，标签按各自终端列宽居中。"
+  (let* ((rows (max (length *banner-lain-grid*) (length *banner-whale-grid*)))
+         (lain (banner-grid-pad-rows *banner-lain-grid* rows))
+         (whale (banner-grid-pad-rows *banner-whale-grid* rows))
+         (lw (floor (length (first lain)) 2))
+         (ww (floor (length (first whale)) 2)))
+    (loop for (l1 l2) on lain by #'cddr
+          for (w1 w2) on whale by #'cddr
+          when (and l1 l2 w1 w2)
+          do (format t "    ~A    ~A~%"
+                     (banner-render-quadrant-pair l1 l2 *banner-lain-palette*)
+                     (banner-render-quadrant-pair w1 w2 *banner-whale-palette*)))
+    (format t "    ~A    ~A~%"
+            (ui-colorize "1;37" (banner-center-label "IWAKURA LAIN · 岩仓玲音" lw))
+            (ui-colorize "1;34" (banner-center-label "DEEPSEEK · 深度求索" ww)))))
 
 (defun print-cli-banner (config)
-  (let ((rule (ui-rule 64)))
+  ;; 启动打印横幅前先确保已在真实控制台开启 VT 并清理早期未就绪的颜色缓存，
+  ;; 避免 cli.lisp 加载前或自检静默流阶段的探测残留导致横幅退化为无色字符。
+  (ignore-errors (win32-enable-vt-processing))
+  (when (and (eq *ui-color-mode* :auto)
+             (not (eq *ui-color-cache* t))
+             (fboundp 'ui-reset-color-cache))
+    (ignore-errors (funcall 'ui-reset-color-cache)))
+  (let ((rule (ui-rule 68)))
     (format t "~%~A~%" rule)
     (format t "   ~A   ~A~%"
             (ui-colorize "1;36" "MyAgent")
@@ -188,10 +336,13 @@
   (dolist (row '(("/model" "配置 DeepSeek API Key（交互式输入）")
                  ("/model <sk-xxx>" "快捷设置 API Key")
                  ("/tools" "查看当前已注册的全部工具")
-                 ("/self intensity low|medium|high" "设置自省强度（默认高档）；/self status 查看当前档位")
+                 ("/self intensity low|medium|high" "设置自省强度（低/中/高三档；未保存时默认中档，已保存档位优先）；/self status 查看当前档位与生效参数")
                  ("/compact" "手动压缩历史：头尾保留，中段折叠为摘要")
+                 ("/stats [on|off]" "开关每轮耗时与上下文明细（默认关闭，仅结束时汇总）")
                  ("/reload" "热重载全部 lisp/*.lisp 核心模块")
+                 ("/reload-impact" "预演待合并的热重载符号变更（不写盘）")
                  ("/rollback [baseline]" "回滚最近未验证的热重载修改（加 baseline 恢复启动快照）")
+                 ("/symbol-refs <符号名>" "反查符号在各 lisp 文件中的引用点")
                  ("/md [on|off]" "开关 Markdown 渲染")
                  ("/color [on|off|auto]" "开关 ANSI 颜色")
                  ("/emoji [on|off]" "开关 emoji 转换（默认已转为文本标签）")
@@ -213,7 +364,7 @@
         (len (length str)))
     (dotimes (i len)
       (let ((ch (char str i)))
-        (if (member ch '(#\Space #\Tab))
+        (if (member ch '(#\Space #\Tab #\Newline #\Page #\Return))
             (when start
               (push (subseq str start i) tokens)
               (setf start nil))
@@ -222,6 +373,12 @@
     (when start
       (push (subseq str start len) tokens))
     (nreverse tokens)))
+
+(defun slash-command-head-p (trimmed name)
+  "按首个空白（空格/Tab 等）切词判断 TRIMMED 是否为斜杠指令 NAME，
+与 handle-model-command 共用同一判定，避免参数以 Tab 分隔时漏判而把指令发给模型。"
+  (let ((parts (split-by-spaces (or trimmed ""))))
+    (and parts (string-equal (first parts) name))))
 
 (defun handle-model-command (trimmed)
   "处理 /model 命令：仅配置 DeepSeek API Key（模型固定使用默认 deepseek-flash）。"
@@ -238,18 +395,26 @@
                                :prefix "  请输入 DeepSeek API Key (直接回车保持当前 Key): "
                                :prefix-printed t
 ))
-                (new-key (trim-whitespace key-in)))
-           (save-deepseek-config
-            :api-key (if (> (length new-key) 0) new-key (llm-config-api-key current))
-            :model *deepseek-default-model*
-            :base-url *deepseek-default-base-url*)
-           (format t "~%  ~A DeepSeek 配置已保存并立即生效。~%~%" (ui-tag-ok "成功"))
+                (new-key (trim-whitespace (or key-in "")))
+                (final-key (if (> (length new-key) 0)
+                               new-key
+                               (llm-config-api-key current))))
+           (if (or (null final-key) (zerop (length final-key)))
+               (format t "~%  ~A 未输入 API Key 且当前无已保存 Key，配置未变更。~%~%"
+                       (ui-tag-warn "警告"))
+               (progn
+                 (save-deepseek-config
+                  :api-key final-key
+                  :model *deepseek-default-model*
+                  :base-url *deepseek-default-base-url*)
+                 (format t "~%  ~A DeepSeek 配置已保存并立即生效。~%~%"
+                         (ui-tag-ok "成功"))))
            (finish-output))))
 
       ;; 2. 单参数：/model <sk-xxx>
       ((= (length args) 1)
        (let ((arg1 (first args)))
-         (if (or (and (>= (length arg1) 3) (string-equal "sk-" (subseq arg1 0 3)))
+         (if (or (and (>= (length arg1) 8) (string-equal "sk-" (subseq arg1 0 3)))
                  (> (length arg1) 24))
              (progn
                (save-deepseek-config
@@ -266,29 +431,40 @@
        (finish-output)))))
 
 (defun sexp-complete-p (str)
-  "检查字符串中的括号是否已闭合（忽略字符串字面量与注释中的括号）。"
+  "检查字符串中的括号是否已闭合（忽略字符串字面量、注释与 #\\X 字符字面量中的括号）。"
   (let ((depth 0)
         (in-string nil)
         (escaped nil)
-        (in-comment nil))
-    (loop for ch across str
-          do (cond
-               (in-comment
-                (when (char= ch #\Newline)
-                  (setf in-comment nil)))
-               (escaped
-                (setf escaped nil))
-               (in-string
-                (cond
-                  ((char= ch #\\) (setf escaped t))
-                  ((char= ch #\") (setf in-string nil))))
-               (t
-                (cond
-                  ((char= ch #\;) (setf in-comment t))
-                  ((char= ch #\") (setf in-string t))
-                  ((char= ch #\() (incf depth))
-                  ((char= ch #\)) (decf depth))))))
-    (and (not in-string) (<= depth 0))))
+        (in-comment nil)
+        (skip-next 0)
+        (len (length str)))
+    (dotimes (i len)
+      (let ((ch (char str i)))
+        (cond
+          ;; #\X 占两个字符：# 与 \ 之后的那一个字符是字面量本体，
+          ;; 必须整体跳过，否则 #\( / #\) 会被当成真实括号计数。
+          ((plusp skip-next)
+           (decf skip-next))
+          (in-comment
+           (when (char= ch #\Newline)
+             (setf in-comment nil)))
+          (escaped
+           (setf escaped nil))
+          (in-string
+           (cond
+             ((char= ch #\\) (setf escaped t))
+             ((char= ch #\") (setf in-string nil))))
+          ((and (char= ch #\#)
+                (< (1+ i) len)
+                (char= (char str (1+ i)) #\\))
+           (setf skip-next 2))
+          (t
+           (cond
+             ((char= ch #\;) (setf in-comment t))
+             ((char= ch #\") (setf in-string t))
+             ((char= ch #\() (incf depth))
+             ((char= ch #\)) (decf depth)))))))
+    (and (not in-string) (= depth 0))))
 
 ;;;; ---- 终端输入层：裸控制台行编辑器（Windows）+ read-line 回退 ------------
 ;;;;
@@ -401,6 +577,23 @@ conhost 只回开始标记、不回结束标记时，按标记收集会无限读
   #-win32
   (and (uiop:getenv "TERM") t))
 
+(defun paste-absorb-typed-p (typed-len paste definite prev-gap-ms pending-thunk)
+  "是否应把 typed 中刚输入的字符并入本次粘贴块。
+
+   只有在「终端把同一次粘贴拆成多批、第一批先落进 typed」这种毫秒级衔接下才返回 T；
+   人手先打一段话、再粘贴长文本（间隔通常上百毫秒）必须返回 NIL，
+   否则前面的输入会被吸进粘贴块、与后文粘成一段。
+
+   PREV-GAP-MS 必须传「上一批与本批」的真实间隔，不能传刚刷新过的
+   last-char-time 之差，否则判断恒为真。PENDING-THUNK 用于短路探测
+   输入队列是否还有积压，延迟到需要时才求值。"
+  (and (integerp typed-len)
+       (plusp typed-len)
+       (null paste)
+       (not definite)
+       (< (or prev-gap-ms most-positive-fixnum) *paste-absorb-ms*)
+       (and (functionp pending-thunk) (funcall pending-thunk) t)))
+
 (defun cli-paste-enable ()
   "把终端的 bracketed paste 同步到 *bracketed-paste* 指定的状态（幂等）。
 默认 nil，也就是主动发 DECSET 2004l，清掉上次异常退出可能留下的标记状态。"
@@ -435,7 +628,9 @@ conhost 只回开始标记、不回结束标记时，按标记收集会无限读
   (unless (member 'cli-paste-disable sb-ext:*exit-hooks*)
     (ignore-errors (push 'cli-paste-disable sb-ext:*exit-hooks*)))
   (unless (member 'cli-raw-leave sb-ext:*exit-hooks*)
-    (ignore-errors (push 'cli-raw-leave sb-ext:*exit-hooks*))))
+    (ignore-errors (push 'cli-raw-leave sb-ext:*exit-hooks*))
+  (unless (member 'cleanup-tracked-subprocesses sb-ext:*exit-hooks*)
+    (ignore-errors (push 'cleanup-tracked-subprocesses sb-ext:*exit-hooks*)))))
 
 (defun replace-all* (s old new)
   "把 s 中所有 old 替换为 new（不依赖正则）。"
@@ -764,7 +959,8 @@ INPUT_RECORD 每条 20 字节：EventType@0、bKeyDown@4、wVirtualKeyCode@10、
 (defun clipboard-ptr->string (ptr)
   "把剪贴板 Unicode 指针转成字符串（遇 NUL 结束）。"
   (let ((len 0))
-    (loop for i from 0
+    ;; 上限兜底：句柄损坏或数据缺 NUL 终止符时，避免无界扫描整段内存。
+    (loop for i from 0 below 1048576
           until (zerop (sb-sys:sap-ref-16 ptr (* 2 i)))
           do (incf len))
     (let ((s (make-string len)))
@@ -845,22 +1041,153 @@ INPUT_RECORD 每条 20 字节：EventType@0、bKeyDown@4、wVirtualKeyCode@10、
                (if (and (char= ch esc)
                         (< (1+ i) n)
                         (char= (char s (1+ i)) #\[))
-                   ;; 跳过 ESC [ ... 终止字母（@ 到 ~ 之间的 7 位字节）
+                   ;; 跳过 ESC [ ... 终止字节：参数区为 0x20-0x3F（数字 / ; ? > < 等），
+                   ;; 终止字节为 0x40-0x7E；按 CSI 规范整体扫描，避免 ESC[?25l 等
+                   ;; 私有序列只吃掉 ? 而把 25l 当可见字符计入显示宽度。
                    (let ((j (+ i 2)))
-                     (loop while (and (< j n) (<= 48 (char-code (char s j)) 57))
+                     (loop while (and (< j n)
+                                      (<= 32 (char-code (char s j)) 63))
                            do (incf j))
-                     (loop while (and (< j n) (char= (char s j) #\;))
-                           do (incf j)
-                              (loop while (and (< j n)
-                                               (<= 48 (char-code (char s j)) 57))
-                                    do (incf j)))
                      (setf i (if (< j n) (1+ j) n)))
                    (progn (write-char ch out) (incf i)))))
     (get-output-stream-string out)))
 
+(defun terminal-escape-neutralize (s)
+  "把 s 中的终端控制序列中性化为可见占位符：仅保留 CSI ... m 颜色序列，
+OSC（如 ESC ] 8 超链接 / OSC 52 剪贴板）与清屏、光标移动等 CSI 序列
+替换为不含 ESC 的 <ESC>[...] 文本。纯函数，不写真实终端。"
+  (let* ((s (or s ""))
+         (n (length s))
+         (out (make-string-output-stream))
+         (esc (code-char 27))
+         (bel (code-char 7))
+         (i 0))
+    (loop while (< i n)
+          do (let ((ch (char s i)))
+               (cond
+                 ((and (char= ch esc)
+                       (< (1+ i) n)
+                       (char= (char s (1+ i)) #\]))
+                  (let ((j (+ i 2)))
+                    (loop while (and (< j n)
+                                     (not (char= (char s j) bel))
+                                     (not (and (char= (char s j) esc)
+                                               (< (1+ j) n)
+                                               (char= (char s (1+ j)) #\\))))
+                          do (incf j))
+                    (let ((end (cond ((>= j n) n)
+                                     ((char= (char s j) bel) (1+ j))
+                                     (t (min n (+ j 2))))))
+                      (format out "<ESC>[OSC ~D]" (- end i))
+                      (setf i end))))
+                 ((and (char= ch esc)
+                       (< (1+ i) n)
+                       (char= (char s (1+ i)) #\[))
+                  (let ((j (+ i 2)))
+                    (loop while (and (< j n) (<= 32 (char-code (char s j)) 63))
+                          do (incf j))
+                    (let ((end (if (< j n) (1+ j) n)))
+                      (if (and (< j n) (char= (char s j) #\m))
+                          (write-string (subseq s i end) out)
+                          (format out "<ESC>[~A]" (subseq s (+ i 2) end)))
+                      (setf i end))))
+                 ((char= ch esc)
+                  (if (< (1+ i) n)
+                      (progn (format out "<ESC>~C" (char s (1+ i)))
+                             (setf i (+ i 2)))
+                      (progn (write-string "<ESC>" out)
+                             (setf i n))))
+                 (t (write-char ch out)
+                    (incf i)))))
+    (get-output-stream-string out)))
+
+(defun terminal-escape-neutralize-selftest ()
+  "离线自测：OSC 8 超链接与 CSI 2J 清屏被中性化，CSI 31m 颜色原样保留。
+返回 T 表示通过，否则返回失败关键字列表。"
+  (let* ((esc (code-char 27))
+         (bel (code-char 7))
+         (fail nil)
+         (osc-in (format nil "~C]8;;http://x~C点击~C]8;;~C" esc bel esc esc))
+         (osc-out (terminal-escape-neutralize osc-in))
+         (clear-in (format nil "~C[2Jgone" esc))
+         (clear-out (terminal-escape-neutralize clear-in))
+         (color-in (format nil "~C[31mred~C[0m" esc esc))
+         (color-out (terminal-escape-neutralize color-in)))
+    (when (search (format nil "~C]" esc) osc-out) (push :osc-raw fail))
+    (when (not (search "[OSC" osc-out)) (push :osc-missing fail))
+    (when (search (format nil "~C[2J" esc) clear-out) (push :csi-raw fail))
+    (when (not (search "[2J" clear-out)) (push :csi-missing fail))
+    (when (not (string= color-in color-out)) (push :color-lost fail))
+    (or (null fail) (nreverse fail))))
+
+(eval-when (:load-toplevel :execute)
+  (let ((r (terminal-escape-neutralize-selftest)))
+    (unless (eq r t)
+      (format *error-output* "~&[cli] 终端转义中性化自检失败: ~S~%" r))))
+
 (defun display-width* (s)
   "按终端实际显示宽度计数；自动忽略 ANSI 转义序列。"
   (loop for ch across (strip-ansi-escapes s) sum (cli-char-width ch)))
+
+(defun cli-truncate-display (s width &key (ellipsis ""))
+  "按终端显示列宽截断文本，返回仍可安全打印的字符串。
+ANSI CSI 序列原样保留但不计列宽；双宽字符只按整字截断，绝不拆半个；
+发生截断且输出中出现过转义序列时，末尾补 ESC[0m 防止样式泄漏到后续输出。
+WIDTH 非正数时返回空串；未截断时返回原文。"
+  (when (<= (or width 0) 0)
+    (return-from cli-truncate-display ""))
+  (let* ((s (or s ""))
+         (limit (max 0 (or width 0)))
+         (n (length s))
+         ;; 省略号自身若宽于目标列宽，先按同一规则截断，避免返回串突破 width。
+         (ell (let ((e (or ellipsis "")))
+                (if (> (display-width* e) limit)
+                    (cli-truncate-display e limit)
+                    e)))
+         (budget (max 0 (- limit (display-width* ell))))
+         (out (make-string-output-stream))
+         (i 0) (col 0) (saw-esc nil) (truncated nil))
+    (loop while (< i n)
+          do (let ((ch (char s i)))
+               (if (and (char= ch (code-char 27))
+                        (< (1+ i) n)
+                        (char= (char s (1+ i)) #\[))
+                   (let ((j (+ i 2)))
+                     (loop while (and (< j n)
+                                      (<= 32 (char-code (char s j)) 63))
+                           do (incf j))
+                     (let ((end (if (< j n) (1+ j) n)))
+                       (write-string (subseq s i end) out)
+                       (setf saw-esc t
+                             i end)))
+                   (let ((cw (cli-char-width ch)))
+                     (if (> (+ col cw) budget)
+                         (setf truncated t
+                               i n)
+                         (progn (write-char ch out)
+                                (incf col cw)
+                                (incf i)))))))
+    (when truncated
+      (write-string ell out))
+    (when (and truncated saw-esc)
+      (write-string (format nil "~C[0m" (code-char 27)) out))
+    (get-output-stream-string out)))
+
+(defun cli-truncate-display-selftest ()
+  "离线自测：30 个汉字在 20 列宽下截断后显示宽度不超 20，含 ANSI 时无未闭合转义。
+返回 T 表示通过，否则返回失败关键字列表。"
+  (let* ((han (make-string 30 :initial-element (code-char #x6C49)))
+         (esc (code-char 27))
+         (plain (cli-truncate-display han 20))
+         (colored (format nil "~C[31m~A~C[0m" esc han esc))
+         (cut (cli-truncate-display colored 20))
+         (fail nil))
+    (when (> (display-width* plain) 20) (push :plain-width fail))
+    (when (> (display-width* cut) 20) (push :ansi-width fail))
+    (when (and (search (format nil "~C[" esc) cut)
+               (not (search (format nil "~C[0m" esc) cut)))
+      (push :ansi-unclosed fail))
+    (or (null fail) (nreverse fail))))
 
 #+win32
 (defun console-width ()
@@ -940,13 +1267,25 @@ INPUT_RECORD 每条 20 字节：EventType@0、bKeyDown@4、wVirtualKeyCode@10、
 (defvar *cli-status-last* nil
   "状态栏右端最近一次绘制的状态灯文本，避免重复刷新。")
 
+(defvar *cli-indicator-dirty* nil
+  "状态灯刚被直接写到控制台；输入循环据此补画一次输入块（含 You > 提示符），
+   保证自省状态切换后提示符不会因为控制台游标操作而消失。")
+
+(defvar *cli-input-repaint-fn* nil
+  "当前输入循环注册的重绘闭包；由 read-console-line 在进入循环前设置。")
+
 (defun cli-self-iteration-refresh-status ()
-  "在输入为空时原位刷新状态栏右端的状态灯（只在状态变化时写一次，不动输入行）。"
-  (when (and *cli-status-row* (fboundp 'self-iteration-indicator))
-    (let ((text (ignore-errors (self-iteration-indicator))))
+  "在输入为空且未处于打字/输入法状态时，原位刷新状态栏右端的状态灯（只在状态变化时写一次，不动输入行）。"
+  (when (and *cli-status-row*
+             (not (and (boundp '*cli-user-typing-p*) *cli-user-typing-p*))
+             (fboundp 'self-iteration-indicator))
+    (let ((text (let ((raw (ignore-errors (self-iteration-indicator))))
+                    (and (stringp raw)
+                         (cli-truncate-display raw (max 1 (- (let ((cw (ignore-errors (console-width)))) (if (and (integerp cw) (plusp cw)) cw 80)) 2)))))))
       (when (and (stringp text) (not (equal text *cli-status-last*)))
-        (let* ((w (console-width))
-               (iw (display-width* text))
+        (let* ((raw-w (ignore-errors (console-width)))
+               (w (if (and (integerp raw-w) (plusp raw-w)) raw-w 80))
+               (iw (or (ignore-errors (display-width* text)) (length text)))
                (col (- (1- w) iw)))
           (when (and (>= col 0)
                      (or (null *cli-input-start-y*)
@@ -958,7 +1297,8 @@ INPUT_RECORD 每条 20 字节：EventType@0、bKeyDown@4、wVirtualKeyCode@10、
                 (finish-output)
                 (win32-set-cursor-position cy cx)
                 (finish-output)
-                (setf *cli-status-last* text)))))))))
+                (setf *cli-status-last* text
+                      *cli-indicator-dirty* t)))))))))
 
 
 (defvar *cli-indicator-y* nil
@@ -1004,8 +1344,16 @@ INPUT_RECORD 每条 20 字节：EventType@0、bKeyDown@4、wVirtualKeyCode@10、
       (t (setf *cli-indicator-y* nil) nil))))
 
 (defun cli-self-iteration-animate ()
-  "等待按键时按需刷新状态栏右端的状态灯（状态变化才重绘，避免闪烁与干扰输入）。"
-  (ignore-errors (cli-self-iteration-refresh-status)))
+  "等待按键时按需刷新状态栏右端的状态灯（状态变化才重绘，避免闪烁与干扰输入）。
+
+   状态灯是绕过输入渲染器、直接按坐标写到控制台的；只要写过一次，就必须让
+   输入循环补画一次输入块（prefix + 正文），否则在滚屏 / 行尾折行等时机下
+   会出现「You > 消失，只剩一行状态栏」的画面。这也让提示符不再依赖
+   一次性的打印结果，而是每次状态变化都重新落笔。"
+  (ignore-errors (cli-self-iteration-refresh-status))
+  (when (and *cli-indicator-dirty* (functionp *cli-input-repaint-fn*))
+    (setf *cli-indicator-dirty* nil)
+    (ignore-errors (funcall *cli-input-repaint-fn*))))
 
 (defun cli-render-input (drawn-rows prefix label text &key cursor hint (cursor-row nil) layout-text)
   "把输入区重画为 prefix + label + text [+ hint]，光标定位到 text 内 cursor 处。
@@ -1181,6 +1529,10 @@ prefix 是该行开头的静态文字（用于重绘）；prefix-printed 表示�
          (prefix-attached nil)
          (last-time (get-internal-real-time))
           (last-char-time (get-internal-real-time))
+          ;; 上一批输入与再上一批输入之间的真实间隔（毫秒）。
+          ;; 必须在刷新 last-char-time 之前取；否则它恒为 0，
+          ;; 「先打字、再粘贴」会被误判成同一次粘贴的续批而被吸附合并。
+          (prev-char-gap 0)
           (replay-skipped 0)
          (done nil)
          (result nil))
@@ -1248,8 +1600,8 @@ prefix 是该行开头的静态文字（用于重绘）；prefix-printed 表示�
              (values (concatenate 'string tp gap (ui-dim lb) sfx)
                      (concatenate 'string tp gap lb sfx))))
          (current-hint ()
-            "只保留编辑模式提示：普通 / 粘贴态的提示会另起一行，"
-            "退格触发重绘时就表现为「删除却新增一行」。提示文案见 /help。"
+            ;; 只保留编辑模式提示：普通 / 粘贴态的提示会另起一行，
+            ;; 退格触发重绘时就表现为「删除却新增一行」。提示文案见 /help。
             (cond (edit-mode *edit-hint-edit*)
                   (t nil)))
           (display-plain ()
@@ -1329,38 +1681,68 @@ prefix 是该行开头的静态文字（用于重绘）；prefix-printed 表示�
                                     :cursor-row (if *cli-input-start-y* nil drawn-cursor-row))
                 (setf drawn-rows rows
                       drawn-cursor-row crow))))
+         (input-empty-p ()
+           (and (not edit-mode)
+                (null paste)
+                (zerop (fill-pointer typed))
+                (zerop (fill-pointer pasted))))
+         (recalibrate-anchor (endrow endcol)
+           (let* ((info (multiple-value-list (win32-console-screen-info)))
+                  (real-y (first info))
+                  (real-x (third info))
+                  (pending (and (zerop endcol) (plusp (or real-x 0))))
+                  (eff-end-row (if pending (max 0 (1- endrow)) endrow)))
+             (when (and real-y (>= real-y 0))
+               (let ((new-start (max 0 (- real-y eff-end-row))))
+                 (when (and *cli-status-row* *cli-input-start-y*)
+                   (incf *cli-status-row* (- new-start *cli-input-start-y*)))
+                 (setf *cli-input-start-y* new-start)))))
          (flush-notices-above ()
-           ;; 自省提示：插到状态栏上方，状态栏与输入内容都原样保留。
-           (let ((items (and (fboundp 'self-iteration-drain-notices)
-                             (self-iteration-drain-notices))))
-             (when items
-               (let* ((esc (code-char 27))
-                      (has-status (and *cli-status-line-text* *cli-input-start-y*))
-                      (base (if has-status (1- *cli-input-start-y*) *cli-input-start-y*)))
-                 (unless (and base (win32-set-cursor-position base 0))
-                   (when (plusp drawn-cursor-row)
-                     (format t "~C[~DA" esc drawn-cursor-row)))
-                 (format t "~C" #\Return)
-                 (format t "~C[J" esc)
-                 (finish-output)
-                 (dolist (item items)
-                   (format t "~A ~A~%" (ui-tag-info "自省") item))
-                 (when has-status
-                   (format t "~A~%" *cli-status-line-text*))
-                 (finish-output)
-                 (setf *cli-input-start-y* (nth-value 0 (win32-console-screen-info))
-                       *cli-status-row* (and has-status
-                                             (1- (nth-value 0 (win32-console-screen-info))))
-                       drawn-rows 1
-                       drawn-cursor-row 0)
-                 (render)))))
+           ;; 自省提示：仅在输入框完全为空且无按键活动时插到状态栏（缓存命中信息）上方，绝不打断输入回显。
+           (when (and (input-empty-p) (> (ms-since last-char-time) 1500))
+             (let ((items (and (fboundp 'self-iteration-drain-notices)
+                               (self-iteration-drain-notices))))
+               (when items
+                 (let* ((esc (code-char 27))
+                        (has-status (and *cli-status-line-text* *cli-input-start-y*))
+                        (base (if has-status (1- *cli-input-start-y*) *cli-input-start-y*))
+                        (fresh-status (or (and has-status
+                                               (fboundp 'ctx-status-render)
+                                               (cli-status-line-with-indicator
+                                                (funcall 'ctx-status-render *session-history*)))
+                                          *cli-status-line-text*)))
+                   (unless (and base (win32-set-cursor-position base 0))
+                     (when (plusp drawn-cursor-row)
+                       (format t "~C[~DA" esc drawn-cursor-row)))
+                   (format t "~C" #\Return)
+                   (format t "~C[J" esc)
+                   (finish-output)
+                   (dolist (item items)
+                     (let ((notice-text (if (stringp item) item (and item (princ-to-string item)))))
+                     (when notice-text
+                       (format t "~&~A ~A~%"
+                               (ui-tag-info "自省")
+                               (string-left-trim '(#\Space #\Tab) notice-text)))))
+                   (when has-status
+                     (setf *cli-status-line-text* fresh-status)
+                     (format t "~A~%" *cli-status-line-text*))
+                   (finish-output)
+                   (setf *cli-input-start-y* (nth-value 0 (win32-console-screen-info))
+                         *cli-status-row* (and has-status
+                                               (1- (nth-value 0 (win32-console-screen-info))))
+                         *cli-status-last* (and (fboundp 'self-iteration-indicator)
+                                                (ignore-errors (self-iteration-indicator)))
+                         drawn-rows 1
+                         drawn-cursor-row 0)
+                   (render))))))
          (echo-char (ch)
             (write-char ch)
             (finish-output)
             (multiple-value-bind (rows crow ccol endrow endcol)
                 (cli-text-rows (current-text) (console-width)
                                :prefix-width (display-width* (or prefix "")))
-              (declare (ignore crow ccol endcol))
+              (declare (ignore crow ccol))
+              (recalibrate-anchor endrow endcol)
               (setf drawn-rows rows
                     drawn-cursor-row endrow)))
          (submit ()
@@ -1406,13 +1788,11 @@ prefix 是该行开头的静态文字（用于重绘）；prefix-printed 表示�
                           (< (ms-since last-paste-time) 1500))))
                ;; 同一次粘贴被终端拆成多批时，粘贴前刚敲进 typed 的字其实属于这一段，
                ;; 直接吸收进粘贴块并标记「紧邻」，拼接时就不会凭空插一个换行。
-               (when (and (null paste)
-                          (not definite)
-                          (plusp (fill-pointer typed))
-                          ;; 只有「终端把同一段粘贴拆成多批、第一批先落进 typed」
-                          ;; 这种毫秒级衔接才允许吸收；人手打字后粘贴必须保持独立前缀。
-                          (< (ms-since last-char-time) *paste-absorb-ms*)
-                          (console-pending-char-p))
+               ;; 是否吸收 typed 前缀交给独立纯函数判断：便于自测，也避免
+               ;; 以后有人把时间基准改回「刚刷新过的 last-char-time」再次引入回归。
+               (when (paste-absorb-typed-p (fill-pointer typed) paste definite
+                                           prev-char-gap
+                                           (lambda () (console-pending-char-p)))
                  (setf paste (input-buffer->string typed)
                        (fill-pointer typed) 0
                        absorbed t
@@ -1476,7 +1856,8 @@ prefix 是该行开头的静态文字（用于重绘）；prefix-printed 表示�
                           (cli-text-rows edit-buf (console-width)
                                          :prefix-width (display-width* (or prefix ""))
                                          :cursor edit-cursor)
-                        (declare (ignore crow ccol endcol))
+                        (declare (ignore crow ccol))
+                        (recalibrate-anchor endrow endcol)
                         (setf drawn-rows rows
                               drawn-cursor-row endrow)))
                     (render)))))
@@ -1685,17 +2066,25 @@ prefix 是该行开头的静态文字（用于重绘）；prefix-printed 表示�
                         (multiple-value-bind (rows crow ccol endrow endcol)
                             (cli-text-rows plain (console-width)
                                            :prefix-width (display-width* (or prefix "")))
-                          (declare (ignore crow ccol endcol))
+                          (declare (ignore crow ccol))
+                          (recalibrate-anchor endrow endcol)
                           (setf drawn-rows rows
                                 drawn-cursor-row endrow)))))))
                 (t (vector-push-extend c typed)
                    (echo-char c)))))
-(handle-record (rec)
+         (handle-record (rec)
            (let ((etype (first rec))
                  (down (second rec))
                  (vk (fourth rec))
                  (ch (fifth rec))
                  (ctrl (sixth rec)))
+             ;; 任何键盘事件（含输入法组字 VK_PROCESSKEY / 退格 / 方向键）都立即刷新按键时间与活动标记，
+             ;; 保证用户输入或输入法选词期间绝不触发状态栏光标跳动或提示重绘。
+             (when (= etype 1)
+               (setf last-char-time (get-internal-real-time)
+                     *cli-user-typing-p* t)
+               (when (fboundp 'self-iteration-note-activity)
+                 (ignore-errors (funcall 'self-iteration-note-activity))))
              (when (and (= etype 1) (/= down 0))
                (let ((ctrl-p (logtest ctrl (logior *ctrl-left* *ctrl-right*))))
                  (cond
@@ -1725,61 +2114,81 @@ prefix 是该行开头的静态文字（用于重绘）；prefix-printed 表示�
                     (handle-edit-key vk ch))
                    ((and (> ch 31) (/= vk *vk-tab*) (plusp ch))
                     (handle-char ch))))))))
-      (let ((empty-polls 0))
-        (loop until done
-              do (when (and (> (ms-since last-char-time) 400) (null paste))
-                   (flush-notices-above))
-                 (let ((recs (ignore-errors (%console-fetch-records 256))))
-                   (cond
-                     ((eq recs :timeout)
-                      (when (> (ms-since last-char-time) 300)
-                        (cli-self-iteration-animate))
-                      (sleep 0.01))
-                     ((null recs)
-                      (cond
-                        ;; 防死锁：在 eval_lisp 自测环境下，mock 的 %console-fetch-records
-                        ;; 消费完预设记录后会持续返回 nil；若超过 3 次空轮询仍未触发 submit，
-                        ;; 自动提交当前缓冲区（或返回 :eof）并退出循环，绝不无限卡死。
-                        ((and (boundp '*in-eval-lisp*)
-                              (symbol-value '*in-eval-lisp*))
-                         (if (> (incf empty-polls) 3)
-                             (if (or edit-mode paste (plusp (fill-pointer typed)))
-                                 (submit)
-                                 (setf result :eof done t))
-                             (sleep 0.005)))
-                        ((null (%console-input-handle))
-                         (setf result :eof done t))
-                        (t
-                         (cli-self-iteration-animate)
-                         (sleep 0.01))))
-                     (t
-                      (setf empty-polls 0)
-                      (let* ((text (batch-text recs))
-                             (nchars (length text))
-                             (newline-p (and (find #\Newline text) t))
-                             (burst (and *cli-collapse-paste*
-                                         (cond
-                                           ((>= nchars *paste-burst-chars*) t)
-                                           ((and newline-p (> nchars 1)) t)
-                                           (newline-p (or (paste-ongoing-p)
-                                                          (< (ms-since last-paste-time) *paste-split-window-ms*)
-                                                          (console-pending-char-p)
-                                                          ;; 队列可能恰好在这一瞬间取空：再等三十毫秒看是否有后续字符，
-                                                          ;; 有就按多行粘贴处理，绝不把一段粘贴拆成「第一行先提交」。
-                                                          (pending-soon-p)))
-                                           ;; 输入队列有积压且一批就有多个字符 → 属于同一次洪泛（粘贴开始或继续）
-                                           ((and (> nchars 1)
-                                                 (console-pending-char-p)
-                                                 (or paste (>= nchars 8))) t)
-                                           (t (and (paste-ongoing-p) (> nchars 1)))))))
-                        (setf last-time (get-internal-real-time))
-                        (if burst
-                            (if edit-mode
-                                (buf-insert text)
-                                (add-paste text :new-segment (not (paste-ongoing-p))))
-                            (dolist (rec recs)
-                              (unless done (handle-record rec)))))))))))
-      result))
+      (unwind-protect
+           (let ((empty-polls 0))
+             ;; 把「重画输入块」暴露给状态灯刷新逻辑：状态灯绕过渲染器直接写
+             ;; 控制台后，由这里回调补画，保证 You > 与已输入正文不会丢。
+             (setf *cli-input-repaint-fn* (lambda () (render)))
+             (loop until done
+                   do (setf *cli-user-typing-p*
+                            (or (not (input-empty-p))
+                                (<= (ms-since last-char-time) 1500)))
+                      (when (and (input-empty-p) (> (ms-since last-char-time) 1500))
+                        (flush-notices-above))
+                      (let ((recs (ignore-errors (%console-fetch-records 256))))
+                        (cond
+                          ((eq recs :timeout)
+                           (when (and (input-empty-p) (> (ms-since last-char-time) 1500))
+                             (cli-self-iteration-animate))
+                           (sleep 0.01))
+                          ((null recs)
+                           (cond
+                             ;; 防死锁：在 eval_lisp 自测环境下，mock 的 %console-fetch-records
+                             ;; 消费完预设记录后会持续返回 nil；若超过 3 次空轮询仍未触发 submit，
+                             ;; 自动提交当前缓冲区（或返回 :eof）并退出循环，绝不无限卡死。
+                             ((and (boundp '*in-eval-lisp*)
+                                   (symbol-value '*in-eval-lisp*))
+                              (if (> (incf empty-polls) 3)
+                                  (if (or edit-mode paste (plusp (fill-pointer typed)))
+                                      (submit)
+                                      (setf result :eof done t))
+                                  (sleep 0.005)))
+                             ((null (%console-input-handle))
+                              (setf result :eof done t))
+                             (t
+                              (when (and (input-empty-p) (> (ms-since last-char-time) 1500))
+                                (cli-self-iteration-animate))
+                              (sleep 0.01))))
+                          (t
+                           (setf empty-polls 0)
+                           ;; 先量出「这一批」与「上一批」的间隔，再刷新 last-char-time。
+                           ;; add-paste 判断要不要吸收 typed 前缀时必须用这个间隔；
+                           ;; 用刷新后的时间会让判断恒为真，把前面的输入并进粘贴块。
+                           (setf prev-char-gap (ms-since last-char-time))
+                           ;; 只有真正包含键盘事件（EventType=1）时才算打字活动；
+                           ;; 忽略 Windows 控制台切换焦点产生的 FOCUS_EVENT (16) / MENU_EVENT (8)。
+                           (when (some (lambda (r) (= (first r) 1)) recs)
+                             (setf last-char-time (get-internal-real-time)
+                                   *cli-user-typing-p* t))
+                           (let* ((text (batch-text recs))
+                                  (nchars (length text))
+                                  (newline-p (and (find #\Newline text) t))
+                                  (burst (and *cli-collapse-paste*
+                                              (cond
+                                                ((>= nchars *paste-burst-chars*) t)
+                                                ((and newline-p (> nchars 1)) t)
+                                                (newline-p (or (paste-ongoing-p)
+                                                               (< (ms-since last-paste-time) *paste-split-window-ms*)
+                                                               (console-pending-char-p)
+                                                               ;; 队列可能恰好在这一瞬间取空：再等三十毫秒看是否有后续字符，
+                                                               ;; 有就按多行粘贴处理，绝不把一段粘贴拆成「第一行先提交」。
+                                                               (pending-soon-p)))
+                                                ;; 输入队列有积压且一批就有多个字符 → 属于同一次洪泛（粘贴开始或继续）
+                                                ((and (> nchars 1)
+                                                      (console-pending-char-p)
+                                                      (or paste (>= nchars 8))) t)
+                                                (t (and (paste-ongoing-p) (> nchars 1)))))))
+                             (setf last-time (get-internal-real-time))
+                             (if burst
+                                 (if edit-mode
+                                     (buf-insert text)
+                                     (add-paste text :new-segment (not (paste-ongoing-p))))
+                                 (dolist (rec recs)
+                                   (unless done (handle-record rec))))))))))
+        (setf *cli-user-typing-p* nil
+              *cli-input-repaint-fn* nil
+              *cli-indicator-dirty* nil))
+      result)))
 
 ;;; ── 回退方案：read-line + 连续多行合并 ──────────────
 
@@ -1827,10 +2236,14 @@ Windows 真控制台走裸模式行编辑器；其余情况退回 read-line。"
     (collect-pasted-input first-line)))
 
 (defun cli-sexp-continuation-p (line)
-  "这一行是否需要按 S-表达式继续读后续行（,expr 或 /eval expr）。"
-  (let ((trimmed (trim-whitespace (or line ""))))
+  "这一行是否需要按 S-表达式继续读后续行（,expr 或 /eval expr）。
+Tab 与多个空格分隔一律归一化后再按首词判定，与 handle-slash-command 保持一致，
+避免 Tab 分隔的 /eval 被当成单行而直接求值未闭合表达式。"
+  (let* ((normalized (substitute #\Space #\Tab (or line "")))
+         (trimmed (trim-whitespace normalized))
+         (parts (split-by-spaces trimmed)))
     (or (and (>= (length trimmed) 1) (char= (char trimmed 0) #\,))
-        (and (>= (length trimmed) 6) (string-equal "/eval " (subseq trimmed 0 6))))))
+        (and parts (string-equal (first parts) "/eval")))))
 
 (defun cli-read-sexp-lines (first-line)
   "对 ,expr / /eval 支持多行续读：括号没闭合就继续读下一行。"
@@ -1838,31 +2251,96 @@ Windows 真控制台走裸模式行编辑器；其余情况退回 read-line。"
       first-line
       (let ((acc first-line)
             (cont-prefix (format nil "~A " (ui-colorize "1;36" "... >"))))
-        (loop until (sexp-complete-p acc)
+        (loop repeat *cli-sexp-max-lines*
+              until (sexp-complete-p acc)
               do (let ((next (if (and *raw-console-active* (cli-raw-capable-p))
                                  (read-console-line :prefix cont-prefix :prefix-printed nil)
                                  (progn (format t "~A" cont-prefix) (finish-output)
                                         (read-line *standard-input* nil :eof)))))
-                   (when (eq next :eof) (return))
-                   (setf acc (format nil "~A~%~A" acc next))))
+                   (if (or (null next) (eq next :eof) (not (stringp next)))
+                       (return)
+                       (setf acc (format nil "~A~%~A" acc next)))))
+        (unless (sexp-complete-p acc)
+          (format *error-output*
+                  "~%  ~A S-表达式在 ~D 行内仍未闭合，已停止续读；请检查括号是否配对后重试。~%"
+                  (ui-tag-warn "警告") *cli-sexp-max-lines*)
+          (finish-output *error-output*))
         acc)))
 
 (defun cli-status-line-with-indicator (line)
-  "把自省状态灯拼到状态栏同一行的最右侧；空间不足时紧跟在状态栏后面。"
-  (let* ((ind (and (fboundp 'self-iteration-indicator)
-                   (ignore-errors (self-iteration-indicator))))
-         (w (max 2 (console-width)))
+  "把自省状态灯拼到状态栏同一行的最右侧；空间不足时紧跟在状态栏后面。
+LINE 为 NIL 或非字符串（首次启动、/clear 后无状态数据，或渲染异常）时
+不显示状态栏文本，但仍返回一条只含状态灯的右对齐行，保证自省状态始终可见；
+状态灯本身取不到字符串时按「无状态灯」处理，原样返回 LINE。"
+  (let* ((text (and (stringp line) line))
+         (raw-ind (and (fboundp 'self-iteration-indicator)
+                       (ignore-errors (self-iteration-indicator))))
+         ;; 状态灯必须保持单行：把换行/制表符折叠为空格再去首尾空白，
+         ;; 避免多行 indicator 把状态栏撑断或破坏右对齐。
+         (ind (and (stringp raw-ind)
+                   (let ((out (make-string-output-stream))
+                         (prev-blank nil))
+                     (loop for ch across raw-ind
+                           do (if (member ch '(#\Space #\Tab #\Return #\Newline))
+                                  (unless prev-blank (write-char #\Space out))
+                                  (write-char ch out))
+                              (setf prev-blank (member ch '(#\Space #\Tab #\Return #\Newline))))
+                     (let ((s (string-trim '(#\Space) (get-output-stream-string out)))) (and (plusp (length s)) s)))))
+         (w (max 2 (let ((cw (ignore-errors (console-width))))
+                     (if (and (integerp cw) (plusp cw)) cw 80))))
          (target (1- w))
-         (lw (if (stringp line) (display-width* line) 0))
-         (iw (if ind (display-width* ind) 0)))
+         (lw (if text (or (ignore-errors (display-width* text)) (length text)) 0))
+         (iw (if ind (or (ignore-errors (display-width* ind)) (length ind)) 0)))
     (cond
-      ((null line) nil)
-      ((null ind) line)
+      ;; 空会话（初次启动 / /clear 后）ctx-status-render 返回 NIL，
+      ;; 但自省状态灯必须仍然可见：无状态栏文本时输出一条右对齐的状态灯行。
+      ((null text)
+       (when ind
+         (let* ((cap (max 1 target))
+                (shown (if (> iw cap)
+                           (let ((cut (ignore-errors (cli-truncate-display ind cap))))
+                             (cond ((and (stringp cut) (plusp (length cut))) cut)
+                                   ((> (length ind) cap) (subseq ind 0 cap))
+                                   (t ind)))
+                           ind))
+                (shown-iw (or (ignore-errors (display-width* shown)) (length shown))))
+           (concatenate 'string
+                        (make-string (max 0 (- target shown-iw)) :initial-element #\Space)
+                        shown))))
+      ((null ind) text)
       ((>= (- target lw iw) 1)
-       (concatenate 'string line
+       (concatenate 'string text
                     (make-string (- target lw iw) :initial-element #\Space)
                     ind))
-      (t (concatenate 'string line "  " ind)))))
+      ((<= target 2)
+       (let* ((cap (max 1 target))
+              (shown (if (> iw cap)
+                         (let ((cut (ignore-errors (cli-truncate-display ind cap))))
+                           (cond ((and (stringp cut) (plusp (length cut))) cut)
+                                 ((> (length ind) cap) (subseq ind 0 cap))
+                                 (t ind)))
+                         ind))
+              (shown-iw (or (ignore-errors (display-width* shown)) (length shown))))
+         (concatenate 'string
+                      (make-string (max 0 (- target shown-iw)) :initial-element (code-char 32))
+                      shown)))
+      (t (let* ((ind-cap (max 1 (- target 2)))
+                (shown-ind (if (> iw ind-cap)
+                               (let ((cut (ignore-errors (cli-truncate-display ind ind-cap))))
+                                 (if (and (stringp cut) (plusp (length cut))) cut ind))
+                               ind))
+                (shown-iw (if shown-ind
+                              (or (ignore-errors (display-width* shown-ind))
+                                  (length shown-ind))
+                              0))
+                (text-cap (max 0 (- target shown-iw 2)))
+                (shown-text (cond ((not text) "")
+                                  ((<= text-cap 0) "")
+                                  ((> lw text-cap)
+                                   (let ((cut (ignore-errors (cli-truncate-display text text-cap))))
+                                     (if (and (stringp cut) (plusp (length cut))) cut text)))
+                                  (t text))))
+           (concatenate 'string shown-text "  " (or shown-ind "")))))))
 
 (defun cli-prompt-repaint ()
   "读取输入前重绘底部状态栏（右侧拼上自省状态灯）。
@@ -1880,9 +2358,14 @@ Windows 真控制台走裸模式行编辑器；其余情况退回 read-line。"
            (composed (cli-status-line-with-indicator line)))
       ;; \r + ESC[2K：回到行首并整行擦除（清掉已打印的提示符）
       (format t "~C~C[2K" #\Return (code-char 27))
+      ;; 若主任务刚结束时自省完成了延迟合并，在打印缓存命中状态栏之前顶格输出自省提示
+      (when (fboundp 'self-iteration-flush-notices)
+        (ignore-errors (funcall 'self-iteration-flush-notices)))
       (let ((row (nth-value 0 (win32-console-screen-info))))
         (when composed (format t "~A~%" composed))
-        (setf *cli-status-row* row
+        ;; 没有状态栏时不要把「提示符所在行」记成状态栏行：
+        ;; 否则后续状态灯刷新可能把光标挪到提示符行上做读写。
+        (setf *cli-status-row* (and composed row)
               *cli-status-line-text* composed
               *cli-status-last* (and (fboundp 'self-iteration-indicator)
                                      (ignore-errors (self-iteration-indicator)))))
@@ -2084,31 +2567,199 @@ Windows 真控制台：程序自己接管回显，多行粘贴不回显，只在
     (t
      (emit-ansi-clear))))
 
+(defun read-diff-attribution-card (diff-lines write-events)
+  "纯函数：把差异行号与最近写类工具事件对齐，返回候选来源列表（:tool :time :hits :confidence）。
+DIFF-LINES 为整数行号列表；WRITE-EVENTS 为 plist 列表，每项含 :tool :time :lines。
+无重叠返回 NIL；只读、不写盘。"
+  (let ((total (and (listp diff-lines) (length diff-lines)))
+        (acc '()))
+    (when (and total (plusp total) (listp write-events))
+      (dolist (ev write-events)
+        (let* ((lines (getf ev :lines))
+               (hits (when (listp lines)
+                       (remove-if-not (lambda (n)
+                                        (and (integerp n) (member n diff-lines)))
+                                      lines))))
+          (when hits
+            (push (list :tool (getf ev :tool)
+                        :time (getf ev :time)
+                        :hits (sort (copy-list hits) #'<)
+                        :confidence (/ (float (length hits)) total))
+                  acc)))))
+    (sort acc #'> :key (lambda (c) (getf c :confidence)))))
+
+(defun lineage-graph-build (events)
+  "纯函数：把读/写工具事件（plist 含 :tool :path :round :lines）归一化为血缘边列表。
+每条边为 (:tool ... :path ... :round ... :lines ...)，空输入返回 NIL，只读不写盘。"
+  (let ((edges '()))
+    (dolist (ev events (nreverse edges))
+      (when (listp ev)
+        (let ((path (getf ev :path))
+              (tool (getf ev :tool)))
+          (when (and (stringp path) (stringp tool)
+                     (member tool '("read_file" "write_file" "append_file" "patch_file")
+                             :test #'string=))
+            (let ((lines (getf ev :lines)))
+              (push (list :tool tool
+                          :path path
+                          :round (getf ev :round)
+                          :lines (when (listp lines)
+                                   (remove-if-not #'integerp lines)))
+                    edges))))))))
+
+(defun lineage-graph-report (graph path)
+  "纯函数：从血缘图里筛出与 PATH 相关的边，按轮次升序输出可读行。
+返回字符串列表；无匹配返回 NIL，不写盘。"
+  (let ((hits (remove-if-not (lambda (e)
+                               (and (listp e)
+                                    (stringp (getf e :path))
+                                    (stringp path)
+                                    (string= (getf e :path) path)))
+                             (or graph '()))))
+    (mapcar (lambda (e)
+              (format nil "~a ~a round=~a lines=~a"
+                      (getf e :tool) (getf e :path)
+                      (getf e :round) (getf e :lines)))
+            (sort (copy-list hits) #'<
+                  :key (lambda (e) (or (getf e :round) 0))))))
+
+(defun lineage-graph-trace-line (graph path line)
+  "纯函数：在血缘图里回溯 PATH 上第 LINE 行的读与写轮次。
+返回 (:reads (...) :writes (...))，按轮次升序；无命中或入参非法返回 NIL，只读不写盘。"
+  (when (and (listp graph) (stringp path) (integerp line))
+    (let ((reads '()) (writes '()))
+      (dolist (e graph)
+        (when (and (listp e)
+                   (stringp (getf e :path))
+                   (string= (getf e :path) path)
+                   (listp (getf e :lines))
+                   (member line (getf e :lines)))
+          (if (string= (getf e :tool) "read_file")
+              (push (getf e :round) reads)
+              (push (getf e :round) writes))))
+      (when (or reads writes)
+        (list :reads (nreverse reads) :writes (nreverse writes))))))
+
+(defun lineage-graph-selftest ()
+  "纯函数自检：读-改-读三步生成边，按路径查询得到命中行号与轮次顺序。"
+  (let* ((events (list (list :tool "read_file" :path "a.lisp" :round 1 :lines '(10))
+                       (list :tool "patch_file" :path "a.lisp" :round 2 :lines '(11))
+                       (list :tool "read_file" :path "a.lisp" :round 3 :lines '(10 11))
+                       (list :tool "read_file" :path "b.lisp" :round 4 :lines '(1))))
+         (graph (lineage-graph-build events))
+         (report (lineage-graph-report graph "a.lisp")))
+    (and (= (length graph) 4)
+         (= (length report) 3)
+         (string= (first report)
+                  "read_file a.lisp round=1 lines=(10)")
+         (string= (third report)
+                  "read_file a.lisp round=3 lines=(10 11)")
+         (null (lineage-graph-report graph "missing.lisp"))
+         (equal (lineage-graph-trace-line graph "a.lisp" 10)
+                '(:reads (1 3) :writes nil))
+         (equal (lineage-graph-trace-line graph "a.lisp" 11)
+                '(:reads (3) :writes (2)))
+         (null (lineage-graph-trace-line graph "a.lisp" 99)))))
+
+(unless (lineage-graph-selftest)
+  (format *error-output* "~&[warn] lineage-graph-selftest 失败~%"))
+
+(defun read-diff-attribution-selftest ()
+  "纯函数自检：一行命中给出 0.5 置信度，无重叠与空入参返回 NIL。"
+  (let* ((card (read-diff-attribution-card
+                '(10 11)
+                (list (list :tool "patch_file" :time "t0" :lines '(11 12)))))
+         (first (first card)))
+    (and (= (length card) 1)
+         (string= (getf first :tool) "patch_file")
+         (equal (getf first :hits) '(11))
+         (< (abs (- (getf first :confidence) 0.5)) 0.001)
+         (null (read-diff-attribution-card '(10) (list (list :tool "write_file" :lines '(99)))))
+         (null (read-diff-attribution-card nil nil)))))
+
+(unless (read-diff-attribution-selftest)
+  (format *error-output* "~&[warn] read-diff-attribution-selftest 失败~%"))
+
+(defun text-line-diff-summary (old new)
+  "纯函数：按行比较两段文本，返回新增行数、删除行数与前三个变更行号（1 基）。
+两段文本完全相同时返回 (values 0 0 nil)，不读写任何业务文件。"
+  (let* ((ov (coerce (split-lines* (normalize-newlines (or old ""))) 'vector))
+         (nv (coerce (split-lines* (normalize-newlines (or new ""))) 'vector))
+         (on (length ov))
+         (nn (length nv))
+         (added 0)
+         (removed 0)
+         (changed nil))
+    (dotimes (i (max on nn))
+      (let ((has-o (< i on))
+            (has-n (< i nn)))
+        (cond
+          ((and has-o has-n
+                (not (string= (aref ov i) (aref nv i))))
+           (incf added)
+           (incf removed)
+           (when (< (length changed) 3) (push (1+ i) changed)))
+          ((not has-n)
+           (incf removed)
+           (when (< (length changed) 3) (push (1+ i) changed)))
+          ((not has-o)
+           (incf added)
+           (when (< (length changed) 3) (push (1+ i) changed))))))
+    (values added removed (nreverse changed))))
+
+(defun text-line-diff-label (old new)
+  "纯函数：把 text-line-diff-summary 的三值压成单行人类可读标签。
+两段文本完全相同时返回 无变更，否则形如 +2 -1 行: 2,4，不读写任何业务文件。"
+  (multiple-value-bind (added removed changed) (text-line-diff-summary old new)
+    (if (and (zerop added) (zerop removed) (null changed))
+        "无变更"
+        (format nil "+~D -~D 行: ~{~D~^,~}" added removed changed))))
+
+(defun text-line-diff-selftest ()
+  "只读自测：相同文本无变更；示例文本给出新增 2 行、删除 1 行、变更行 (2 4)。"
+  (multiple-value-bind (a r c) (text-line-diff-summary "alpha" "alpha")
+    (unless (and (zerop a) (zerop r) (null c))
+      (error "text-line-diff-selftest: 相同文本不应有变更")))
+  (multiple-value-bind (a r c)
+      (text-line-diff-summary
+       (format nil "alpha~%beta~%gamma")
+       (format nil "alpha~%BETA~%gamma~%delta"))
+    (unless (and (= a 2) (= r 1) (equal c '(2 4)))
+      (error "text-line-diff-selftest: 摘要不符，得到 ~D/~D/~S" a r c)))
+  (unless (string= (text-line-diff-label "alpha" "alpha") "无变更")
+    (error "text-line-diff-selftest: 相同文本应标注无变更"))
+  (unless (string= (text-line-diff-label
+                    (format nil "alpha~%beta~%gamma")
+                    (format nil "alpha~%BETA~%gamma~%delta"))
+                   "+2 -1 行: 2,4")
+    (error "text-line-diff-selftest: 标签输出不符"))
+  t)
+
 (defun handle-slash-command (input)
   "处理 CLI 斜杠指令或逗号 Lisp 求值指令。若已处理则返回 :handled，退出返回 :exit，否则返回 nil。"
-  (let ((trimmed (trim-whitespace input)))
+  (let ((trimmed (trim-whitespace (substitute #\Space #\Tab (or input "")))))
     (cond
-      ((or (string-equal trimmed "/exit")
-           (string-equal trimmed "/quit")
+      ((or (slash-command-head-p trimmed "/exit")
+           (slash-command-head-p trimmed "/quit")
            (string-equal trimmed "exit")
            (string-equal trimmed "quit"))
        (progn (format t "~%  ~A 再见。~%" (ui-tag-info "退出")) (finish-output))
        :exit)
 
-      ((string-equal trimmed "/help")
+      ((slash-command-head-p trimmed "/help")
        (print-cli-help)
        :handled)
 
-      ((or (string-equal trimmed "/model")
-           (and (> (length trimmed) 7)
-                (string-equal "/model " (subseq trimmed 0 7))))
+      ;; 用首个空白切分词判定命令，兼容 Tab / 多个空格分隔：
+      ;; 否则 "/model<TAB>sk-xxx" 会漏判为聊天消息，把 API Key 直接发给模型。
+      ((slash-command-head-p trimmed "/model")
        (handle-model-command trimmed)
        :handled)
 
        ((or (string-equal trimmed "/md")
-            (and (> (length trimmed) 4)
-                 (string-equal "/md " (subseq trimmed 0 4))))
-        (let ((arg (trim-whitespace (subseq trimmed 3))))
+            (and (>= (length trimmed) 4)
+                 (slash-command-head-p trimmed "/md")))
+        (let ((arg (trim-whitespace (subseq trimmed (min (length trimmed) 4)))))
           (cond
             ((string-equal arg "off")
              (setf *md-color-mode* nil)
@@ -2124,9 +2775,32 @@ Windows 真控制台：程序自己接管回显，多行粘贴不回显，只在
           (finish-output)
           :handled))
 
-      ((string-equal trimmed "/clear")
+      ((or (string-equal trimmed "/stats")
+           (and (>= (length trimmed) 7)
+                (slash-command-head-p trimmed "/stats")))
+       (let* ((arg (trim-whitespace (subseq trimmed (min (length trimmed) 7))))
+              (on (cond ((string-equal arg "on") t)
+                        ((string-equal arg "off") nil)
+                        (t (not (and (boundp '*agent-turn-stats*)
+                                     (symbol-value '*agent-turn-stats*)))))))
+         (when (boundp '*agent-turn-stats*)
+           (setf (symbol-value '*agent-turn-stats*) on))
+         (when (boundp '*ctx-log-turn-line*)
+           (setf (symbol-value '*ctx-log-turn-line*) on))
+         (format t "  ~A 每轮统计已~A。~A~%~%"
+                 (ui-tag-info "统计")
+                 (if on "开启" "关闭")
+                 (if on "（显示每轮模型耗时 / 上下文条数 / 缓存明细）"
+                     "（默认只在任务结束时汇总一次）")))
+       (finish-output)
+       :handled)
+
+      ((slash-command-head-p trimmed "/clear")
        (setf *session-history* nil
              *session-total-tokens* 0)
+       ;; 同步清零上下文压缩滞后基线，否则新会话会拿旧会话的字符数做比较
+       (when (boundp '*ctx-chars-after-compact*)
+         (setf (symbol-value '*ctx-chars-after-compact*) 0))
        (when (fboundp 'ctx-reset-session-stats)
          (funcall 'ctx-reset-session-stats))
        (clear-console-screen)
@@ -2137,9 +2811,9 @@ Windows 真控制台：程序自己接管回显，多行粘贴不回显，只在
        :handled)
 
        ((string-equal trimmed "/compact")
-        (if (not (fboundp 'compact-history))
+        (if (not (and (fboundp 'compact-history) (fboundp 'ctx-messages-chars)))
             (format t "  ~A 上下文模块未加载，无法压缩。~%~%" (ui-tag-err "失败"))
-            (let ((before-chars (ctx-messages-chars *session-history*))
+            (let ((before-chars (or (ignore-errors (ctx-messages-chars *session-history*)) 0))
                   (before-n (length *session-history*)))
               (multiple-value-bind (new dropped saved) (compact-history *session-history*)
                 (declare (ignore saved))
@@ -2147,39 +2821,53 @@ Windows 真控制台：程序自己接管回显，多行粘贴不回显，只在
                     (format t "  ~A 历史 ~D 条 / ~,1FK 字符，没有可省略的中段（头部 ~D 条 + 尾部 ~D 条原样保留）。~%~%"
                             (ui-tag-info "压缩") before-n (/ before-chars 1000.0)
                             *ctx-head-messages* *ctx-tail-messages*)
-                    (let ((after-chars (ctx-messages-chars new)))
+                    (let* ((after-chars (or (ignore-errors (ctx-messages-chars new)) 0))
+                           (cpt (if (and (boundp '*ctx-chars-per-token*)
+                                         (numberp *ctx-chars-per-token*)
+                                         (plusp *ctx-chars-per-token*))
+                                    *ctx-chars-per-token*
+                                    4)))
                       (setf *session-history* new
                             *ctx-chars-after-compact* after-chars)
                       (format t "  ~A 省略 ~D 条中间消息 · ~,1FK -> ~,1FK 字符（约 ~,1FK -> ~,1FK tokens）· 前缀缓存重建一次~%~%"
                               (ui-tag-ok "压缩") dropped
                               (/ before-chars 1000.0) (/ after-chars 1000.0)
-                              (/ before-chars 1000.0 *ctx-chars-per-token*)
-                              (/ after-chars 1000.0 *ctx-chars-per-token*)))))))
+                              (/ before-chars 1000.0 cpt)
+                              (/ after-chars 1000.0 cpt)))))))
         (finish-output)
         :handled)
 
       ((or (string-equal trimmed "/color")
            (and (> (length trimmed) 7)
                 (string-equal "/color " (subseq trimmed 0 7))))
-       (let ((arg (trim-whitespace (subseq trimmed 6))))
+       (let ((arg (trim-whitespace (subseq trimmed (min (length trimmed) 7)))))
          (cond ((string-equal arg "off") (setf *ui-color-mode* nil))
                ((string-equal arg "on") (setf *ui-color-mode* t))
                (t (setf *ui-color-mode* :auto)))
          (ui-reset-color-cache)
-         (format t "  ~A 颜色模式: ~A   样例: ~A~%~%"
+         (format t "  ~A 颜色模式: ~A   样例: ~A~%"
                  (ui-tag-info "配色")
                  (cond ((eq *ui-color-mode* t) "强制开启")
                        ((null *ui-color-mode*) "关闭")
                        (t "自动检测"))
                  (ui-palette-preview))
+         (when (fboundp 'ui-capability-report)
+           (ui-capability-report))
+         (format t "~%")
          (finish-output)
          :handled))
 
       ((or (string-equal trimmed "/emoji")
            (and (> (length trimmed) 7)
-                (string-equal "/emoji " (subseq trimmed 0 7))))
-       (let ((arg (trim-whitespace (subseq trimmed 6))))
-         (setf *md-emoji-mode* (not (string-equal arg "off")))
+                (slash-command-head-p trimmed "/emoji")))
+       ;; /emoji 无参数时 trimmed 长度为 6，(subseq trimmed 7) 会越界报错；
+       ;; 与其他指令一致用 min 截断，保证无参切换分支可达。
+       (let ((arg (trim-whitespace (subseq trimmed (min (length trimmed) 7)))))
+         (setf *md-emoji-mode*
+               (cond ((string-equal arg "off") nil)
+                     ((string-equal arg "on") t)
+                     (t (not (and (boundp '*md-emoji-mode*)
+                                  (symbol-value '*md-emoji-mode*))))))
          (format t "  ~A emoji 转换: ~A（emoji 一律转成 [成功] / [警告] / [失败] 等彩色标签）~%~%"
                  (ui-tag-info "渲染")
                  (if *md-emoji-mode* "开启" "关闭"))
@@ -2187,35 +2875,95 @@ Windows 真控制台：程序自己接管回显，多行粘贴不回显，只在
          :handled))
 
       ((string-equal trimmed "/tools")
-       (format t "~%  ~A 当前已注册工具 ~D 个~%" (ui-tag-info "工具") (length *tool-names-order*))
-       (dolist (name *tool-names-order*)
-         (let ((t-entry (gethash name *tool-registry*)))
-           (when t-entry
-             (format t "    ~A ~A~%"
-                     (ui-cyan (format nil "~26A" name))
-                     (ui-dim (registered-tool-description t-entry))))))
-       (terpri)
+       (let ((names (if (boundp '*tool-names-order*) *tool-names-order* nil))
+             (registry (if (boundp '*tool-registry*) *tool-registry* nil)))
+         (if (null names)
+             (format t "~%  ~A 工具模块尚未加载（tools.lisp 未就绪），暂无可列出的工具。~%~%"
+                     (ui-tag-warn "提示"))
+             (progn
+               (format t "~%  ~A 当前已注册工具 ~D 个~%" (ui-tag-info "工具") (length names))
+               (dolist (name names)
+                 (let ((t-entry (and registry (gethash name registry))))
+                   (when t-entry
+                     (format t "    ~A ~A~%"
+                             (ui-cyan (format nil "~26A" name))
+                             (ui-dim (registered-tool-description t-entry))))))))
+         (terpri)
+         (finish-output)
+         :handled))
+
+      ((string-equal trimmed "/reload")
+       (if (not (and (boundp '*core-lisp-files*) (fboundp 'hot-reload-lisp-file)))
+           (format t "  ~A 热重载引擎未加载（reload-engine.lisp 未就绪），本次未重载任何文件。~%~%"
+                   (ui-tag-err "失败"))
+           (let ((failed nil)
+                 (ok-count 0))
+             (dolist (f *core-lisp-files*)
+               (handler-case
+                   (progn (hot-reload-lisp-file f) (incf ok-count))
+                 (error (e) (push (cons f e) failed))))
+             (if (null failed)
+                 (format t "  ~A 全部核心模块已热重载完成。~%~%" (ui-tag-ok "成功"))
+                 (progn
+                   (format t "  ~A ~D 个模块热重载失败（成功 ~D 个），其余修改已生效：~%"
+                           (ui-tag-err "失败") (length failed) ok-count)
+                   (dolist (item (nreverse failed))
+                     (format t "    ~A: ~A~%" (car item) (cdr item)))))))
        (finish-output)
        :handled)
 
-      ((string-equal trimmed "/reload")
-       (dolist (f *core-lisp-files*)
-         (hot-reload-lisp-file f))
-       (format t "  ~A 全部核心模块已热重载完成。~%~%" (ui-tag-ok "成功"))
+      ((string-equal trimmed "/reload-impact")
+       (if (fboundp 'preview-reload-impact)
+           (let ((lines (funcall 'preview-reload-impact)))
+             (if (null lines)
+                 (format t "  ~A 没有待合并的源码差异（快照与磁盘一致）。~%~%"
+                         (ui-tag-info "影响面"))
+                 (progn
+                   (format t "~%  ~A 待合并符号变更~%" (ui-tag-info "影响面"))
+                   (dolist (line lines)
+                     (format t "    ~A~%" line))
+                   (terpri))))
+           (format t "  ~A 热重载引擎未加载，无法预演影响面。~%~%" (ui-tag-err "失败")))
+       (finish-output)
+       :handled)
+
+      ((or (string-equal trimmed "/symbol-refs")
+           (and (>= (length trimmed) 13)
+                (slash-command-head-p trimmed "/symbol-refs")))
+       (if (fboundp 'scan-symbol-references)
+           (let ((arg (trim-whitespace (subseq trimmed (min (length trimmed) 13)))))
+             (if (string= arg "")
+                 (format t "  ~A 用法: /symbol-refs <符号名>~%~%" (ui-tag-info "引用"))
+                 (let ((lines (funcall 'scan-symbol-references arg)))
+                   (if (null lines)
+                       (format t "  ~A 未找到符号 ~A 的跨文件引用。~%~%" (ui-tag-info "引用") arg)
+                       (progn
+                         (format t "~%  ~A 符号 ~A 引用点 (~D 处)~%"
+                                 (ui-tag-info "引用") arg (length lines))
+                         (dolist (line lines)
+                           (format t "    ~A~%" line))
+                         (terpri))))))
+           (format t "  ~A 热重载引擎未加载，无法反查引用。~%~%" (ui-tag-err "失败")))
        (finish-output)
        :handled)
 
       ((or (string-equal trimmed "/rollback")
-           (and (> (length trimmed) 10)
-                (string-equal "/rollback " (subseq trimmed 0 10))))
-       (let ((arg (if (> (length trimmed) 9) (trim-whitespace (subseq trimmed 9)) "")))
+           (and (>= (length trimmed) 10)
+                (slash-command-head-p trimmed "/rollback")))
+       (let ((arg (if (> (length trimmed) 9) (trim-whitespace (subseq trimmed (min (length trimmed) 10))) "")))
          (cond
            ((string-equal arg "baseline")
-            (let ((restored (and (fboundp 'rollback-all-to-baseline)
-                                 (funcall 'rollback-all-to-baseline))))
-              (format t "  ~A 已将 ~D 个核心模块恢复到进程启动时的黄金快照。~%~%"
-                      (ui-tag-ok "回滚") (length restored))))
+            (if (not (fboundp 'rollback-all-to-baseline))
+                (format t "  ~A 热重载引擎未加载，无法恢复到启动快照。~%~%"
+                        (ui-tag-err "回滚"))
+                (let ((restored (funcall 'rollback-all-to-baseline)))
+                  (if (null restored)
+                      (format t "  ~A 没有可用的启动快照，未恢复任何模块。~%~%"
+                              (ui-tag-info "回滚"))
+                      (format t "  ~A 已将 ~D 个核心模块恢复到进程启动时的黄金快照。~%~%"
+                              (ui-tag-ok "回滚") (length restored))))))
            ((and (fboundp 'unverified-lisp-backups-p)
+                 (fboundp 'rollback-unverified-lisp-files)
                  (funcall 'unverified-lisp-backups-p))
             (multiple-value-bind (rolled)
                 (funcall 'rollback-unverified-lisp-files "用户手动执行 /rollback")
@@ -2228,28 +2976,71 @@ Windows 真控制台：程序自己接管回显，多行粘贴不回显，只在
        :handled)
 
       ((or (string-equal trimmed "/self")
-           (and (> (length trimmed) 6)
-                (string-equal "/self " (subseq trimmed 0 6))))
+           (and (>= (length trimmed) 6)
+                (slash-command-head-p trimmed "/self")))
        (if (fboundp 'self-iteration-handle-command)
-           (funcall 'self-iteration-handle-command (trim-whitespace (subseq trimmed 5)))
+           (funcall 'self-iteration-handle-command (trim-whitespace (subseq trimmed (min (length trimmed) 6))))
             (format t "  ~A 自省模块未加载。~%~%" (ui-tag-err "失败")))
        (finish-output)
        :handled)
 
       ((or (and (>= (length trimmed) 1) (char= (char trimmed 0) #\,))
+           (string-equal trimmed "/eval")
            (and (>= (length trimmed) 6) (string-equal "/eval " (subseq trimmed 0 6))))
-       (let* ((code (if (char= (char trimmed 0) #\,)
-                        (subseq trimmed 1)
-                        (subseq trimmed 6)))
-              (res (eval-lisp-string code)))
-         (when (and (stringp (jget res "stdout"))
-                    (> (length (jget res "stdout")) 0))
-           (format t "~A" (jget res "stdout")))
-         (if (jtrue-p (jget res "success"))
-             (format t "  => ~A~%~%" (jget res "result"))
-             (format t "  ~A 求值错误: ~A~%~%" (ui-tag-err "失败") (jget res "error")))
+       (let* ((code (trim-whitespace (if (char= (char trimmed 0) #\,)
+                                         (subseq trimmed 1)
+                                         (subseq trimmed (min (length trimmed) 6))))))
+         (if (= (length code) 0)
+             (format t "  ~A 用法：,<Lisp 表达式> 或 /eval <Lisp 表达式>~%~%" (ui-tag-info "求值"))
+             (let ((res (eval-lisp-string code)))
+               (when (and (stringp (jget res "stdout"))
+                          (> (length (jget res "stdout")) 0))
+                 (format t "~A" (jget res "stdout")))
+               (if (jtrue-p (jget res "success"))
+                   (format t "  => ~A~%~%" (jget res "result"))
+                   (format t "  ~A 求值错误: ~A~%~%" (ui-tag-err "失败") (jget res "error")))))
          (finish-output)
          :handled))
+
+      ((string-equal trimmed "/text-diff")
+       (text-line-diff-selftest)
+       (multiple-value-bind (added removed changed)
+           (text-line-diff-summary
+            (format nil "alpha~%beta~%gamma")
+            (format nil "alpha~%BETA~%gamma~%delta"))
+         (format t "  ~A 文本差分摘要：新增 ~D 行 / 删除 ~D 行~A~%~%"
+                 (ui-tag-info "差分") added removed
+                 (if changed
+                     (format nil " · 变更行 ~{~D~^, ~}" changed)
+                     " · 无变更")))
+       (finish-output)
+       :handled)
+
+      ((string-equal trimmed "/rollback-board")
+       (if (fboundp 'rollback-attribution-board-selftest)
+           (progn
+             (rollback-attribution-board-selftest)
+             (let ((cards (list (rollback-attribution-card "a.lisp" "ok" "ok")
+                                (rollback-attribution-card "b.lisp" "ok" "ok")
+                                (rollback-attribution-card
+                                 "c.lisp"
+                                 (format nil "alpha~%beta")
+                                 (format nil "alpha~%BETA~%gamma")))))
+               (format t "  ~A ~A~%~%"
+                       (ui-tag-info "回滚看板")
+                       (rollback-attribution-board-report cards))))
+           (format t "  ~A 回滚看板模块未加载。~%~%" (ui-tag-err "失败")))
+       (finish-output)
+       :handled)
+
+      ;; 未识别的斜杠指令不再透传给模型：打字错误应得到本地提示，而不是触发一次昂贵调用。
+      ;; /eval、,expr 与全部既有指令都在本分支之前匹配，此处只兜住未知命令。
+      ((and (>= (length trimmed) 1)
+            (char= (char trimmed 0) #\/))
+       (format t "  ~A 未知指令 ~A（输入 /help 查看可用指令；要直接发消息请去掉行首的 /）。~%~%"
+               (ui-tag-err "失败") (if (fboundp 'terminal-escape-neutralize) (funcall 'terminal-escape-neutralize trimmed) trimmed))
+       (finish-output)
+       :handled)
 
       (t nil))))
 
@@ -2281,7 +3072,14 @@ Windows 真控制台：程序自己接管回显，多行粘贴不回显，只在
           (when (> (length trimmed) 0)
             (when (fboundp 'self-iteration-note-activity)
               (funcall 'self-iteration-note-activity))
-            (let ((cmd-status (funcall 'handle-slash-command trimmed)))
+            ;; 斜杠指令内部异常不得冲出主循环：回显错误后按已处理继续，避免整段会话被一条坏指令带崩。
+            (let ((cmd-status
+                    (handler-case (funcall 'handle-slash-command trimmed)
+                      (error (e)
+                        (format *error-output* "~%  ~A 斜杠指令执行失败: ~A~%"
+                                (ui-tag-err "失败") e)
+                        (finish-output)
+                        :handled))))
               (cond
                 ((eq cmd-status :exit) (return))
                 ((eq cmd-status :handled) nil)
@@ -2294,7 +3092,9 @@ Windows 真控制台：程序自己接管回显，多行粘贴不回显，只在
                              (cancelled (getf result :cancelled))
                              (in-tok (or (getf result :input-tokens) 0))
                              (out-tok (or (getf result :output-tokens) 0)))
-                        (setf *session-history* new-history)
+                        ;; 防御：run-agent 异常/早退路径可能不返回 :history，此时保留原会话而不是清空历史
+                        (when new-history
+                          (setf *session-history* new-history))
                         (incf *session-total-tokens* (+ in-tok out-tok))
                         ;; 流式模式下正文已经边到边渲染（见 llm-client 的 md-stream-*），
                         ;; 这里不再重复打印，避免同一答案出现两遍。
@@ -2345,8 +3145,8 @@ Windows 真控制台：程序自己接管回显，多行粘贴不回显，只在
          (some (lambda (r)
                  (and (= (first r) 1)             ; KEY_EVENT
                       (/= (second r) 0)           ; 按下（不是抬起）
-                      (or (and (fourth r) (= (fourth r) *vk-escape*))
-                          (= (third r) *vk-escape*)))) ; ESC（虚拟键码或字符码）
+                      (or (and (numberp (fourth r)) (= (fourth r) *vk-escape*))
+                          (and (numberp (third r)) (= (third r) *vk-escape*))))) ; ESC（虚拟键码或字符码）
                recs)))
   #-win32
   nil)
